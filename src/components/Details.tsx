@@ -2,16 +2,16 @@ import { findings, alternatives, glossary } from "../content";
 
 export default function Details() {
   return (
-    <section className="decisions wrap" id="decisions">
+    <section className="decisions wrap reveal" id="decisions">
       <div className="section-heading">
         <div>
           <p className="eyebrow">QƏRARIN ARXASINDA</p>
-          <h2>Sınaq nəyi göstərdi? Başqa variantlar nə olardı?</h2>
+          <h2>Sınaq nəticələri və rədd edilən alternativlər.</h2>
         </div>
         <p className="muted">
-          İzah sənədindən.
+          Qısa biznes xülasəsi.
           <br />
-          Sadə dillə.
+          Texniki sübutla.
         </p>
       </div>
       <div className="findings">
@@ -22,7 +22,7 @@ export default function Details() {
           </div>
         ))}
       </div>
-      <h3 className="sub-title">Başqa seçim etsəydik bankda nə baş verərdi?</h3>
+      <h3 className="sub-title">Başqa seçim etsəydik nə baş verərdi?</h3>
       <div className="alt-list">
         {alternatives.map(([t, d]) => (
           <details key={t}>
@@ -33,7 +33,7 @@ export default function Details() {
           </details>
         ))}
       </div>
-      <h3 className="sub-title">Terminlər həyatdan nümunələrlə</h3>
+      <h3 className="sub-title">Əsas terminlər</h3>
       <div className="glossary">
         {glossary.map(([t, m, a]) => (
           <article key={t}>

@@ -1,22 +1,26 @@
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { pillars, scenarios, contentSlots } from "./content";
+import { pillars, scenarios, chapters } from "./content";
 import Brand from "./components/Brand";
 import Orbit from "./components/Orbit";
 import Presentation from "./components/Presentation";
 import RecoveryChart from "./components/RecoveryChart";
 import ScrollStory from "./components/ScrollStory";
 import Details from "./components/Details";
+import {
+  BankDamageVisual,
+  ResultThumbsUpVisual,
+} from "./components/SlideVisual";
 import "./styles.css";
 
 function App() {
   const [pillar, setPillar] = useState(0);
   const [scenario, setScenario] = useState(0);
-  const [present, setPresent] = useState(false);
+  const [presentSlide, setPresentSlide] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   const [section, setSection] = useState("overview");
-  const [slots, setSlots] = useState(false);
   const s = scenarios[scenario];
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (es) =>
@@ -30,6 +34,7 @@ function App() {
       .forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     let raf = 0;
@@ -49,6 +54,7 @@ function App() {
       removeEventListener("scroll", onScroll);
     };
   }, []);
+
   return (
     <>
       <div className="scroll-bar" aria-hidden="true" />
@@ -61,11 +67,12 @@ function App() {
           >
             {[
               ["overview", "İcmal"],
+              ["pitch-flow", "Axın"],
               ["story", "Necə işləyir"],
               ["architecture", "Arxitektura"],
-              ["evidence", "Eksperiment"],
-              ["decisions", "Qərar"],
+              ["evidence", "Sübut"],
               ["investment", "İnvestisiya"],
+              ["result", "Nəticə"],
             ].map(([id, label]) => (
               <a
                 key={id}
@@ -77,13 +84,18 @@ function App() {
               </a>
             ))}
           </nav>
-          <button className="nav-cta" onClick={() => setPresent(true)}>
+          <button
+            type="button"
+            className="nav-cta"
+            onClick={() => setPresentSlide(0)}
+          >
             Təqdimatı aç{" "}
             <span className="play-mark" aria-hidden="true">
               ▷
             </span>
           </button>
           <button
+            type="button"
             className="menu-toggle ghost"
             aria-label="Menyunu aç və ya bağla"
             aria-expanded={menu}
@@ -97,7 +109,7 @@ function App() {
         <section className="hero wrap" id="overview">
           <div className="hero-copy">
             <p className="eyebrow hero-eyebrow">
-              <span className="tiny-line" /> ƏSAS BANK SİSTEMİ. FASİLƏSİZ.
+              <span className="tiny-line" /> CASPIAN BANK · FASİLƏSİZLİK TƏKLİFİ
             </p>
             <h1>
               Fasiləsizliyə
@@ -105,24 +117,25 @@ function App() {
               <span>hesablanıb.</span>
             </h1>
             <p className="hero-description">
-              Bank əməliyyatları davam etsin.
+              3 saatlıq dayanmanı dəqiqələrə endirin.
               <br />
-              Gözlənilməz hadisələrdə belə.
+              3 mərkəz. 1 vahid arxitektura.
             </p>
             <div className="hero-actions">
-              <a className="button" href="#architecture">
-                Arxitekturaya bax
-              </a>
-              <button className="text-button" onClick={() => setPresent(true)}>
-                <span className="play-mark" aria-hidden="true">
-                  ▷
-                </span>{" "}
-                Təqdimata bax
+              <button
+                type="button"
+                className="button"
+                onClick={() => setPresentSlide(0)}
+              >
+                Satış təqdimatını başlat
               </button>
+              <a className="text-button" href="#architecture">
+                Arxitekturaya bax →
+              </a>
             </div>
             <div className="hero-note">
-              <span>CASPIAN BANK</span>
-              <span>YÜKSƏK ƏLÇATANLIQ VƏ FƏLAKƏTDƏN BƏRPA</span>
+              <span>ENTERPRISE ALWAYS ON AG</span>
+              <span>1,5 TB ƏSAS BANK BAZASI · 40 KM HA + 400 KM DR</span>
             </div>
           </div>
           <div className="hero-visual">
@@ -133,6 +146,7 @@ function App() {
             </div>
           </div>
         </section>
+
         <div className="metrics wrap">
           <div>
             <strong>
@@ -157,43 +171,76 @@ function App() {
             <span>DR mərkəzinə məsafə</span>
           </div>
         </div>
-        <section className="problem wrap">
+
+        <section className="pitch-flow wrap reveal" id="pitch-flow">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">TƏQDİMAT AXINI</p>
+              <h2>Girişdən nəticəyə: 7 mərhələ.</h2>
+            </div>
+            <p className="muted">
+              Real ssenaridən yekun qərara.
+              <br />
+              İstənilən bölmədən təqdimatı açın.
+            </p>
+          </div>
+          <div className="chapter-strip">
+            {chapters.map((ch, i) => (
+              <button
+                key={ch.id}
+                type="button"
+                className="chapter-card"
+                style={{ ["--i" as string]: i }}
+                onClick={() => setPresentSlide(ch.startSlide)}
+              >
+                <span className="chapter-card-num mono">{ch.num}</span>
+                <strong>{ch.label}</strong>
+                <p>{ch.summary}</p>
+                <span className="chapter-card-cta mono">Bölməni aç →</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="problem wrap reveal">
           <p className="eyebrow">DAYANMANIN QİYMƏTİ</p>
           <div className="problem-row">
             <h2>
-              Üç saat dayanma.
+              3 saatlıq dayanma.
               <br />
-              <span>Dəyişiklik üçün ciddi səbəb.</span>
+              <span>Etibar itkisi üçün yetərlidir.</span>
             </h2>
             <div>
               <p>
-                Server nasazlığı. 1,5 TB məlumat.
-                <br />
-                Əsas bank sistemi üç saat dayanıb.
+                Server nasazlığı 1,5 TB əsas bank bazasını 3 saat dayandırdı.
               </p>
               <p className="muted">
-                Həll: hazır nüsxələr, sürətli bərpa
-                <br className="desktop" /> və sınaqdan keçirilən plan.
+                Yalnız backup bu riski bağlamır — hazır nüsxə və avtomatik keçid
+                lazımdır.
               </p>
             </div>
           </div>
+          <div className="problem-damage-wrap">
+            <BankDamageVisual paused={false} compact />
+          </div>
           <div className="context-line">
-            <span>LAYİHƏ SSENARİSİ</span>
-            <span>Təkcə backup tələb olunan bərpa müddətlərinə çatmır.</span>
-            <a href="#pillars">Tələblərə bax</a>
+            <span>BİZNES TƏLƏBİ</span>
+            <span>Lokal HA, uzaq DR, ayrı hesabatlar və şəffaf büdcə.</span>
+            <a href="#pillars">4 tələbə bax</a>
           </div>
         </section>
-        <section className="pillars section-border" id="pillars">
+
+        <section className="pillars section-border reveal" id="pillars">
           <div className="wrap">
             <div className="section-heading">
               <div>
                 <p className="eyebrow">VAHİD FASİLƏSİZLİK STRATEGİYASI</p>
-                <h2>Hər tərəfdən qoruma.</h2>
+                <h2>Dörd tələb. Bir arxitektura.</h2>
               </div>
               <p className="muted">
-                Dörd əsas tələb.
+                Sinxron HA, uzaq DR,
                 <br />
-                Bir vahid arxitektura.
+                ayrı hesabat və nəzarətli büdcə.
               </p>
             </div>
             <div className="pillar-map">
@@ -208,6 +255,7 @@ function App() {
               {pillars.map((p, i) => (
                 <button
                   key={p.title}
+                  type="button"
                   className={`pillar-point point-${i} ${pillar === i ? "selected" : ""}`}
                   onMouseEnter={() => setPillar(i)}
                   onFocus={() => setPillar(i)}
@@ -229,12 +277,14 @@ function App() {
             </div>
           </div>
         </section>
+
         <ScrollStory />
-        <section className="architecture wrap" id="architecture">
+
+        <section className="architecture wrap reveal" id="architecture">
           <div className="section-heading">
             <div>
               <p className="eyebrow">ARXİTEKTURA</p>
-              <h2>Məsafə də qorumanın bir hissəsidir.</h2>
+              <h2>3 mərkəz. 1 vahid bağlantı.</h2>
             </div>
             <span className="subtle-label">
               SQL SERVER ENTERPRISE · ALWAYS ON AG
@@ -248,6 +298,7 @@ function App() {
             >
               {scenarios.map((v, i) => (
                 <button
+                  type="button"
                   role="tab"
                   id={`scenario-tab-${i}`}
                   aria-selected={scenario === i}
@@ -336,35 +387,32 @@ function App() {
             </div>
           </div>
           <p className="fine-print">
-            Bərpa ssenariləri izah məqsədi daşıyır. RPO və RTO keçid
-            sınaqlarında yoxlanılmalı layihə hədəfləridir. Təqdimatdakı 1
-            dəqiqədən az HA keçidi ölçülmüş nəticə deyil.
+            RPO və RTO keçid sınaqlarında təsdiqlənməli layihə hədəfləridir.
           </p>
         </section>
-        <section className="evidence section-border" id="evidence">
+
+        <section className="evidence section-border reveal" id="evidence">
           <div className="wrap">
             <div className="evidence-grid">
               <div>
-                <p className="eyebrow">EKSPERİMENT</p>
+                <p className="eyebrow">REAL SINAQ · SÜBUT</p>
                 <h2>
-                  Fərziyyələri yoxlayın.
+                  Nəzəriyyə yox.
                   <br />
-                  <span>Sonra qərar verin.</span>
+                  <span>Ölçülən fakt.</span>
                 </h2>
                 <p className="muted evidence-description">
-                  Lokal Log Shipping sınağı planlı köçürmə ilə sıfıra yaxın itki
-                  tələbi arasındakı fərqi göstərdi.
+                  SQL Server 2025-də lokal Log Shipping sınağı göstərdi ki,
+                  planlı köçürmə HA tələbini ödəmir.
                 </p>
                 <details>
                   <summary>
                     Sınaq mühitinə bax <span>+</span>
                   </summary>
                   <p>
-                    SQL Server 2025 (17.0.1155.3). Bir noutbukda iki instansiya:
-                    localhost və localhost\SQL_SEC. CaspianBank_Test bazası FULL
-                    bərpa rejimindədir; cədvəl: TransactionsLog. Backup, Copy və
-                    Restore tapşırıqları hər dəqiqə işləyir. Ehtiyat baza
-                    Standby / Read-Only rejimindədir.
+                    SQL Server 2025 (17.0.1155.3) · iki lokal instansiya ·
+                    CaspianBank_Test (FULL) · TransactionsLog · 1 dəqiqəlik
+                    Backup / Copy / Restore · Standby / Read-Only.
                   </p>
                 </details>
               </div>
@@ -397,12 +445,11 @@ function App() {
                   </div>
                 </div>
                 <p>
-                  Bu sınaqda 15 dəqiqəlik DR həddinin daxilindədir.
-                  <br />
-                  <strong>HA üçün sıfıra yaxın itki tələbini ödəmir.</strong>
+                  15 dəqiqəlik DR həddinə sığsa da,{" "}
+                  <strong>HA üçün sıfır itki tələbini ödəmir.</strong>
                 </p>
                 <span className="fine-print">
-                  Lokal müşahidədir; istehsal mühiti üçün DR ölçməsi deyil.
+                  Lokal müşahidədir; istehsal mühiti DR ölçməsi deyil.
                 </span>
               </div>
             </div>
@@ -460,24 +507,25 @@ function App() {
                 </table>
               </div>
               <p className="fine-print">
-                Standard Basic AG hər qrupda iki nüsxə və bir baza ilə
-                məhdudlaşır; ehtiyat nüsxəsi oxunmur. Təklif olunan arxitektura
-                Enterprise imkanları tələb edir.
+                Standard Basic AG maksimum 2 nüsxə ilə məhdudlaşır və ehtiyat
+                nüsxəsi oxunmur.
               </p>
             </details>
           </div>
         </section>
+
         <Details />
-        <section className="investment wrap" id="investment">
+
+        <section className="investment wrap reveal" id="investment">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">İQTİSADİ ƏSASLANDIRMA</p>
-              <h2>Davamlı işləməyə investisiya edin.</h2>
+              <p className="eyebrow">İNVESTİSİYA VƏ İCRA</p>
+              <h2>Şəffaf büdcə. 8 həftəlik start.</h2>
             </div>
             <p className="muted">
-              Şəffaf xərc modeli.
+              2 aktiv lisenziya + 1 passiv DR.
               <br />
-              Mərhələli tətbiq planı.
+              Sıfır fasiləli mərhələli keçid.
             </p>
           </div>
           <div className="investment-grid">
@@ -485,14 +533,14 @@ function App() {
               <div className="eyebrow">ENTERPRISE LİSENZİYA HESABLAMASI</div>
               <strong className="cost">$241,968</strong>
               <p>
-                İki aktiv, 16 nüvəli server.
+                2 aktiv, 16 nüvəli server.
                 <br />
-                SA şərtləri ilə bir passiv DR nüsxəsi.
+                SA şərtləri ilə 1 passiv DR nüsxəsi.
               </p>
               <div className="cost-table">
                 <div>
                   <span>SQL Server 2022 / 2 nüvəlik paket</span>
-                  <span>Təqdimatdakı qiymətlər</span>
+                  <span>Tarixi qiymət</span>
                 </div>
                 <div>
                   <span>Standard</span>
@@ -503,15 +551,13 @@ function App() {
                   <strong>$15,123</strong>
                 </div>
                 <div>
-                  <span>Standard · iki aktiv 16 nüvəli server</span>
+                  <span>Standard · 2 aktiv 16 nüvəli server</span>
                   <strong>$63,120</strong>
                 </div>
               </div>
               <p className="fine-print">
-                Təqdimatdakı tarixi hesablamadır; cari kommersiya təklifi deyil.
-                SA, infrastruktur, vergi və tətbiq xərcləri daxil deyil.
-                Satınalmadan əvvəl passiv DR və lisenziya şərtləri
-                dəqiqləşdirilməlidir.
+                Tarixi SQL Server 2022 hesablamasıdır; SA, infrastruktur, vergi
+                və xidmətlər daxil deyil.
               </p>
             </div>
             <div className="roadmap">
@@ -519,22 +565,22 @@ function App() {
               {[
                 [
                   "01–02",
-                  "Təməli hazırlayın",
+                  "Təməl",
                   "Lisenziya, iki fiber xəttin sınağı, WSFC və Witness.",
                 ],
                 [
                   "03–04",
-                  "Arxitekturanı yoxlayın",
-                  "AG replikasiyası və Read-Only Routing sınaqları.",
+                  "Sınaq",
+                  "AG replikasiyası və Read-Only Routing yoxlaması.",
                 ],
                 [
                   "05–06",
-                  "Məlumatları köçürün",
-                  "1,5 TB sıxılmış seeding və Listener keçidi.",
+                  "Köçürmə",
+                  "Həftəsonu 1,5 TB sıxılmış seeding və Listener keçidi.",
                 ],
                 [
                   "07–08",
-                  "Yoxlayın və işə salın",
+                  "Canlı keçid",
                   "Keçid sınaqları, qəbul və canlı istismar.",
                 ],
               ].map(([w, t, d]) => (
@@ -547,7 +593,7 @@ function App() {
                 </div>
               ))}
               <div className="drill-note">
-                Rüblük bərpa sınaqları. Qeydə alınmış RPO və RTO.
+                Rüblük bərpa təlimləri · qeydə alınmış faktiki RPO və RTO.
               </div>
             </div>
           </div>
@@ -558,44 +604,50 @@ function App() {
             <div className="risk-grid">
               <p>
                 <strong>Şəbəkə gecikməsi</strong>İki müstəqil fiber xətt; &lt; 2
-                ms SLA hədəfinin yoxlanılması.
+                ms SLA hədəfi.
               </p>
               <p>
-                <strong>Split-brain riskinin qarşısı</strong>Bulud və ya fayl
-                paylaşımı Witness kvorumu ilə WSFC.
+                <strong>Split-brain qarşısı</strong>WSFC + Witness kvorumu.
               </p>
               <p>
-                <strong>İlkin köçürmə</strong>Həftəsonu sıxılmış seeding; yaddaş
-                və ötürmə imkanlarının yoxlanılması.
+                <strong>İlkin köçürmə</strong>Həftəsonu sıxılmış seeding.
               </p>
               <p>
-                <strong>Bərpanın idarə edilməsi</strong>Sinxron HA-da avtomatik
-                keçid; DR üçün CTO və baş DBA qərarı.
+                <strong>Bərpa idarəetməsi</strong>HA avtomatik; DR üçün CTO +
+                baş DBA qərarı.
               </p>
             </div>
           </details>
         </section>
-        <section className="closing section-border">
+
+        <section className="closing section-border reveal" id="result">
           <div className="closing-orbits" aria-hidden="true">
             <i />
             <i />
             <i />
           </div>
           <div className="wrap closing-inner">
-            <p className="eyebrow">NÖVBƏTİ ADDIMA HAZIR</p>
+            <p className="eyebrow">NƏTİCƏ</p>
             <h2>
-              Növbəti əməliyyatı
+              Sağlam və etibarlı sistem
               <br />
-              <span>qoruyun.</span>
+              <span>üçün bizə güvənin.</span>
             </h2>
-            <p>Bir arxitektura. Üç mərkəz. Daha etibarlı təməl.</p>
+            <p>3 mərkəz · 8 həftə · fasiləsiz Caspian Bank.</p>
             <div className="closing-actions">
-              <button className="button" onClick={() => setPresent(true)}>
+              <button
+                type="button"
+                className="button"
+                onClick={() => setPresentSlide(0)}
+              >
                 Təqdimatı başlat
               </button>
               <a className="ghost" href="/Caspian-HA-DR.pptx" download>
                 Slaydları yüklə
               </a>
+            </div>
+            <div className="closing-visual">
+              <ResultThumbsUpVisual paused={false} compact />
             </div>
             <span className="closing-note mono">
               CASPIAN BANK · HA / DR TƏKLİFİ
@@ -606,7 +658,7 @@ function App() {
       <footer className="wrap">
         <div className="footer-main">
           <Brand />
-          <p>Akademik arxitektura layihəsi · Qrup 546</p>
+          <p>Caspian Bank · Fasiləsizlik Təklifi · Qrup 546</p>
           <a href="#overview">Əvvələ qayıt</a>
         </div>
         <details className="sources">
@@ -642,34 +694,14 @@ function App() {
               </a>
             ))}
           </div>
-          <p className="fine-print">
-            Təqdimat və izah sənədi əsasında hazırlanıb. Arxitektura hədəfləri
-            və eksperiment nəticələri ayrıca göstərilir.
-          </p>
         </details>
-        <button
-          className="content-slot-toggle"
-          onClick={() => setSlots(!slots)}
-          aria-expanded={slots}
-        >
-          Təqdimat üçün məzmun yerləri
-        </button>
-        {slots && (
-          <div className="content-slots">
-            <p className="muted">
-              Növbəti slayd yeniləməsi üçün məzmun yerləri. Hazırkı bölmələr
-              təqdimatınızdakı məlumatlarla doldurulub.
-            </p>
-            {Object.entries(contentSlots).map(([k, v]) => (
-              <div key={k}>
-                <span>{k}</span>
-                <code>{v}</code>
-              </div>
-            ))}
-          </div>
-        )}
       </footer>
-      {present && <Presentation onClose={() => setPresent(false)} />}
+      {presentSlide !== null && (
+        <Presentation
+          initialSlide={presentSlide}
+          onClose={() => setPresentSlide(null)}
+        />
+      )}
     </>
   );
 }
