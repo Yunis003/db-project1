@@ -115,16 +115,16 @@ export const pitchSlides: PitchSlide[] = [
     id: "damage",
     chapterIndex: 2,
     stage: "BANKA DƏYƏN ZİYAN · 3 SAAT",
-    title: "3 saatlıq dayanma baha başa gəlir.",
-    subtitle: "Dayanan yalnız server deyil — gəlir, müştəri və etibar gedir.",
+    title: "13 milyon ₼ risk. Bir dayanmada.",
+    subtitle: "Dayanan yalnız server deyil — gəlir, müştəri və etibar itir.",
     points: [
-      "İtirilən komissiya və dayanmış kart dövriyyəsi",
+      "Birbaşa dayanmış əməliyyat və komissiya itkisi",
       "Rəqib banka keçən narazı müştərilər",
-      "Tənzimləyici cərimə və reputasiya zərbəsi",
+      "Brend etibarı zərbəsi və tənzimləyici cərimə riski",
     ],
     visual: "bank-damage",
     footnote:
-      "Sektor təhlillərinə görə kritik bank dayanmasının saatlıq xərci yüz minlərlə dollarla ölçülür.",
+      "13M ₼ — birbaşa dayanma, müştəri axını və etibar təsirini birləşdirən kumulyativ risk ssenarisidir.",
   },
   {
     id: "targets",
@@ -202,7 +202,7 @@ export const pitchSlides: PitchSlide[] = [
     points: [
       "Basic AG yalnız 2 serverlidir, 3-cü mərkəz yoxdur",
       "Ehtiyat nüsxə oxunmur, hesabatlar əsas bazaya düşür",
-      "Bir 3 saatlıq dayanma lisenziya fərqindən bahadır",
+      "13M ₼ riskə qarşı $241,968 (~411 min ₼) cəmi ~3,2% sığortadır",
     ],
     visual: "roi-balance",
   },

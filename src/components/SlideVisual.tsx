@@ -566,11 +566,50 @@ function ElovsetProblemVisual({ paused }: { paused: boolean }) {
   );
 }
 
-const DAMAGE_ALERTS = [
-  "Kart ödənişləri rədd edilir → birbaşa komissiya itkisi",
-  "Çağrı mərkəzi dolub → əməliyyat yükü və xərclər artır",
-  "Sosial şəbəkələrdə şikayətlər → müştəri rəqib banka keçir",
-];
+const DAMAGE_SCENARIOS = [
+  {
+    id: "1h",
+    label: "1 saat",
+    totalTenths: 45,
+    endLabel: "15:15 (+1 saat)",
+    curve: "M120 34 L168 58 L272 68 L392 74",
+    area: "M120 34 L168 58 L272 68 L392 74 L392 108 L120 108 Z",
+    ticker: "İlk saatda kart ödənişləri dayanır, çağrı mərkəzi dərhal dolur.",
+    rows: [
+      { label: "Əməliyyat & komissiya", val: "1,5M ₼", pct: 33 },
+      { label: "Müştəri itkisi (churn)", val: "1,9M ₼", pct: 42 },
+      { label: "Etibar & cərimə riski", val: "1,1M ₼", pct: 25 },
+    ],
+  },
+  {
+    id: "3h",
+    label: "3 saat",
+    totalTenths: 130,
+    endLabel: "17:15 (+3 saat)",
+    curve: "M120 34 L152 82 L245 95 L392 104",
+    area: "M120 34 L152 82 L245 95 L392 104 L392 108 L120 108 Z",
+    ticker: "3 saat dayanma: müştərilər rəqib banka keçir, brend etibarı zərbə alır.",
+    rows: [
+      { label: "Əməliyyat & komissiya", val: "4,2M ₼", pct: 32 },
+      { label: "Müştəri itkisi (churn)", val: "5,8M ₼", pct: 45 },
+      { label: "Etibar & cərimə riski", val: "3,0M ₼", pct: 23 },
+    ],
+  },
+  {
+    id: "6h",
+    label: "6 saat",
+    totalTenths: 285,
+    endLabel: "20:15 (+6 saat)",
+    curve: "M120 34 L142 92 L220 103 L392 107",
+    area: "M120 34 L142 92 L220 103 L392 107 L392 108 L120 108 Z",
+    ticker: "6 saat böhran: kütləvi müştəri axını və ağır tənzimləyici sanksiya riski.",
+    rows: [
+      { label: "Əməliyyat & komissiya", val: "8,8M ₼", pct: 31 },
+      { label: "Müştəri itkisi (churn)", val: "12,7M ₼", pct: 44 },
+      { label: "Etibar & cərimə riski", val: "7,0M ₼", pct: 25 },
+    ],
+  },
+] as const;
 
 export function BankDamageVisual({
   paused,
@@ -580,32 +619,48 @@ export function BankDamageVisual({
   compact?: boolean;
 }) {
   const skip = paused || prefersReducedMotion();
-  const mins = useCountUp(180, 900, skip);
-  const dropPct = useCountUp(100, 800, skip);
-  const [alertIdx, setAlertIdx] = useState(0);
-
-  useEffect(() => {
-    if (skip) return;
-    const id = window.setInterval(() => {
-      setAlertIdx((i) => (i + 1) % DAMAGE_ALERTS.length);
-    }, 2600);
-    return () => window.clearInterval(id);
-  }, [skip]);
+  const [durIdx, setDurIdx] = useState(1); // Default: 3 saat (13,0 milyon ₼)
+  const sc = DAMAGE_SCENARIOS[durIdx];
+  const animatedTenths = useCountUp(sc.totalTenths, 650, skip);
+  const formattedTotal = (animatedTenths / 10).toFixed(1).replace(".", ",");
 
   return (
     <div
       className={`sv-card sv-damage ${compact ? "compact" : ""} ${paused ? "sv-paused" : ""}`}
     >
       <div className="sv-head">
-        <span className="mono">DAYANMANIN BİZNES ZƏRBƏSİ</span>
-        <span className="sv-badge danger">3 SAAT · KRİTİK İTKİ</span>
+        <span className="mono">DAYANMA ZİYANI KALKULYATORU</span>
+        <div className="sv-sim-tabs" role="tablist" aria-label="Dayanma müddəti">
+          {DAMAGE_SCENARIOS.map((item, i) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={durIdx === i}
+              className={durIdx === i ? "active" : ""}
+              onClick={() => setDurIdx(i)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="sv-dmg-headline">
+        <div className="sv-dmg-big mono" aria-live="polite">
+          {formattedTotal} <span>milyon ₼</span>
+        </div>
+        <span className="sv-badge danger">
+          {sc.label.toUpperCase()} · KUMULYATİV RİSK
+        </span>
       </div>
 
       <svg
-        viewBox="0 0 420 132"
+        key={sc.id}
+        viewBox="0 0 420 124"
         className="sv-damage-svg"
         role="img"
-        aria-label="Saat 14:15-də DC1 çökdükdən sonra 3 saat ərzində əməliyyat axını və etibar kəskin aşağı düşür."
+        aria-label={`${sc.label} dayanma ssenarisində təxmini kumulyativ ziyan ${formattedTotal} milyon manatdır.`}
       >
         <defs>
           <linearGradient id="dmg-area" x1="0" y1="0" x2="0" y2="1">
@@ -614,7 +669,6 @@ export function BankDamageVisual({
           </linearGradient>
         </defs>
 
-        {/* Horizontal grid */}
         {[26, 62, 98].map((y) => (
           <line
             key={y}
@@ -627,32 +681,14 @@ export function BankDamageVisual({
           />
         ))}
 
-        {/* Red drop area */}
-        <path
-          d="M120 34 L152 84 L245 96 L392 106 L392 110 L120 110 Z"
-          fill="url(#dmg-area)"
-          className="dmg-area-fade"
-        />
+        <path d={sc.area} fill="url(#dmg-area)" className="dmg-area-fade" />
+        <path d="M26 36 L120 34" pathLength={1} className="dmg-line ok" />
+        <path d={sc.curve} pathLength={1} className="dmg-line drop" />
 
-        {/* Normal green segment */}
-        <path
-          d="M26 36 L120 34"
-          pathLength={1}
-          className="dmg-line ok"
-        />
-
-        {/* Crash cliff red segment */}
-        <path
-          d="M120 34 L152 84 L245 96 L392 106"
-          pathLength={1}
-          className="dmg-line drop"
-        />
-
-        {/* Crash point marker */}
         <circle cx="120" cy="34" r="5" fill="#f0687d" className="dmg-pulse-dot" />
         <rect
           x="128"
-          y="12"
+          y="10"
           width="116"
           height="22"
           rx="5"
@@ -660,61 +696,201 @@ export function BankDamageVisual({
           stroke="#b84a5b"
           strokeWidth="1"
         />
-        <text x="186" y="26" textAnchor="middle" fill="#ffc2cb" fontSize="9.5" fontWeight="600">
+        <text x="186" y="24" textAnchor="middle" fill="#ffc2cb" fontSize="9.5" fontWeight="600">
           14:15 · DC1 çökdü
         </text>
 
-        {/* Axis labels */}
-        <text x="26" y="124" fill="#8292aa" fontSize="9" className="mono">
+        <text x="26" y="120" fill="#8292aa" fontSize="9" className="mono">
           14:00
         </text>
-        <text x="120" y="124" fill="#f098a5" fontSize="9" className="mono" textAnchor="middle">
+        <text x="120" y="120" fill="#f098a5" fontSize="9" className="mono" textAnchor="middle">
           14:15
         </text>
-        <text x="255" y="124" fill="#8292aa" fontSize="9" className="mono" textAnchor="middle">
-          15:45
-        </text>
-        <text x="392" y="124" fill="#f098a5" fontSize="9" className="mono" textAnchor="end">
-          17:15 (+3 saat)
+        <text x="392" y="120" fill="#f098a5" fontSize="9" className="mono" textAnchor="end">
+          {sc.endLabel}
         </text>
       </svg>
 
-      <div className="sv-dmg-tiles">
-        <div className="sv-dmg-tile" style={{ ["--i" as string]: 0 }}>
-          <strong className="mono">{mins} dəq</strong>
-          <span>Dayanan əməliyyat</span>
-        </div>
-        <div className="sv-dmg-tile" style={{ ["--i" as string]: 1 }}>
-          <strong className="mono">−{dropPct}%</strong>
-          <span>Kart və köçürmə</span>
-        </div>
-        <div className="sv-dmg-tile warn" style={{ ["--i" as string]: 2 }}>
-          <strong>↑ Yüksək</strong>
-          <span>Cərimə &amp; etibar itkisi</span>
-        </div>
+      <div className="sv-dmg-breakdown" key={`rows-${sc.id}`}>
+        {sc.rows.map((r, i) => (
+          <div className="sv-dmg-row" key={r.label} style={{ ["--i" as string]: i }}>
+            <div className="sv-dmg-row-head">
+              <span>{r.label}</span>
+              <strong className="mono">{r.val}</strong>
+            </div>
+            <div className="sv-dmg-track">
+              <div
+                className="sv-dmg-fill"
+                style={{ width: `${Math.min(100, r.pct * 2)}%` }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
 
-      <div className="sv-dmg-ticker" key={alertIdx} aria-live="polite">
+      <div className="sv-dmg-ticker" key={`tick-${sc.id}`} aria-live="polite">
         <span className="sv-dmg-dot" aria-hidden="true" />
-        <span>{DAMAGE_ALERTS[alertIdx]}</span>
+        <span>{sc.ticker}</span>
       </div>
     </div>
   );
 }
 
+function DbCylinder({
+  x,
+  y,
+  name,
+  sub,
+  role,
+  status,
+}: {
+  x: number;
+  y: number;
+  name: string;
+  sub: string;
+  role: string;
+  status: "primary" | "reader" | "ready" | "offline";
+}) {
+  const isPrimary = status === "primary";
+  const isReader = status === "reader";
+  const isOffline = status === "offline";
+  const stroke = isPrimary
+    ? "#9ce6be"
+    : isReader
+      ? "#8cc0f5"
+      : isOffline
+        ? "#c95365"
+        : "#4c5d78";
+  const topFill = isPrimary
+    ? "#1d3830"
+    : isReader
+      ? "#15283d"
+      : isOffline
+        ? "#291217"
+        : "#121925";
+  const bodyFill = isPrimary
+    ? "#122621"
+    : isReader
+      ? "#0f1e30"
+      : isOffline
+        ? "#1c0e12"
+        : "#0d131d";
+
+  return (
+    <g
+      transform={`translate(${x}, ${y})`}
+      className={`db-cyl ${status}`}
+    >
+      {isPrimary && (
+        <circle r="44" cx="0" cy="0" className="db-active-halo" />
+      )}
+      {isOffline && (
+        <circle r="40" cx="0" cy="0" className="db-shockwave" />
+      )}
+      {/* 3-tier Database Cylinder */}
+      <path
+        d="M-28 -16 L-28 16 C-28 23, 28 23, 28 16 L28 -16 Z"
+        fill={bodyFill}
+        stroke={stroke}
+        strokeWidth="1.5"
+        strokeDasharray={isOffline ? "4 3" : undefined}
+      />
+      <path
+        d="M-28 -4 C-28 3, 28 3, 28 -4"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.1"
+        opacity="0.7"
+      />
+      <path
+        d="M-28 7 C-28 14, 28 14, 28 7"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.1"
+        opacity="0.7"
+      />
+      <ellipse
+        cx="0"
+        cy="-16"
+        rx="28"
+        ry="8.5"
+        fill={topFill}
+        stroke={stroke}
+        strokeWidth="1.5"
+        strokeDasharray={isOffline ? "4 3" : undefined}
+      />
+      {/* Status LED */}
+      <circle
+        cx="16"
+        cy="0"
+        r="2.6"
+        fill={
+          isPrimary
+            ? "#9ce6be"
+            : isReader
+              ? "#9ec2f5"
+              : isOffline
+                ? "#f26b7e"
+                : "#6e829e"
+        }
+      />
+      {/* Offline X badge */}
+      {isOffline && (
+        <g transform="translate(24, -22)">
+          <circle r="9" fill="#321218" stroke="#e0586d" strokeWidth="1.3" />
+          <text
+            y="3.5"
+            textAnchor="middle"
+            fill="#ffd0d8"
+            fontSize="11"
+            fontWeight="700"
+          >
+            ×
+          </text>
+        </g>
+      )}
+      <text y="36" textAnchor="middle" className="db-name">
+        {name} · <tspan className="db-sub">{sub}</tspan>
+      </text>
+      <text y="49" textAnchor="middle" className={`db-role ${status}`}>
+        {role}
+      </text>
+    </g>
+  );
+}
+
 function SlaTargetsVisual({ paused }: { paused: boolean }) {
-  const r = 46;
+  const r = 44;
   const c = 2 * Math.PI * r;
+  const [selected, setSelected] = useState<"ha" | "dr">("ha");
+  const [pingCount, setPingCount] = useState(1);
   const animatePulses = !paused && !prefersReducedMotion();
+
+  const triggerPing = (mode?: "ha" | "dr") => {
+    if (mode) setSelected(mode);
+    setPingCount((n) => n + 1);
+  };
 
   return (
     <div className={`sv-card sv-sla ${paused ? "sv-paused" : ""}`}>
       <div className="sv-head">
         <span className="mono">İKİ SƏVİYYƏLİ QORUMA</span>
-        <span className="sv-badge">SLA HƏDƏFLƏRİ</span>
+        <button
+          type="button"
+          className="sv-retry-btn"
+          onClick={() => triggerPing()}
+        >
+          ⚡ Əməliyyat göndər
+        </button>
       </div>
+
       <div className="sv-gauges">
-        <div className="sv-gauge-box">
+        <button
+          type="button"
+          className={`sv-gauge-box interactive ${selected === "ha" ? "selected ha" : ""}`}
+          onClick={() => triggerPing("ha")}
+          aria-pressed={selected === "ha"}
+        >
           <svg viewBox="0 0 120 120" className="sv-gauge-svg" aria-hidden="true">
             <circle className="sv-gauge-track" cx="60" cy="60" r={r} />
             <circle
@@ -728,14 +904,20 @@ function SlaTargetsVisual({ paused }: { paused: boolean }) {
             <text x="60" y="57" className="sv-gauge-val">
               ≤ 5 dəq
             </text>
-            <text x="60" y="74" className="sv-gauge-lbl">
+            <text x="60" y="73" className="sv-gauge-lbl">
               RPO ≈ 0
             </text>
           </svg>
           <strong>Lokal HA · 40 km</strong>
           <span>Sinxron · Avtomatik keçid</span>
-        </div>
-        <div className="sv-gauge-box">
+        </button>
+
+        <button
+          type="button"
+          className={`sv-gauge-box interactive ${selected === "dr" ? "selected dr" : ""}`}
+          onClick={() => triggerPing("dr")}
+          aria-pressed={selected === "dr"}
+        >
           <svg viewBox="0 0 120 120" className="sv-gauge-svg" aria-hidden="true">
             <circle className="sv-gauge-track" cx="60" cy="60" r={r} />
             <circle
@@ -749,60 +931,83 @@ function SlaTargetsVisual({ paused }: { paused: boolean }) {
             <text x="60" y="57" className="sv-gauge-val">
               ≤ 1 saat
             </text>
-            <text x="60" y="74" className="sv-gauge-lbl">
+            <text x="60" y="73" className="sv-gauge-lbl">
               RPO ≤ 15 dəq
             </text>
           </svg>
           <strong>Uzaq DR · 400 km</strong>
           <span>Asinxron · CTO + DBA</span>
-        </div>
+        </button>
       </div>
 
-      {/* Live Dual-Lane Sync vs Async Signal Race */}
-      <svg
-        viewBox="0 0 420 74"
-        className="sv-signal-race"
-        aria-hidden="true"
-      >
-        <text x="8" y="20" fill="#9ce6be" fontSize="9.5" className="mono">
-          40 KM · SİNXRON (&lt; 2 ms)
-        </text>
-        <text x="412" y="20" fill="#9ce6be" fontSize="9.5" className="mono" textAnchor="end">
-          ✓ Dərhal təsdiq
-        </text>
-        <path d="M10 30 L410 30" stroke="#305446" strokeWidth="2" />
-        {animatePulses && (
-          <circle r="4" fill="#9ce6be">
-            <animateMotion
-              dur="1.15s"
-              repeatCount="indefinite"
-              path="M10 30 L410 30"
-            />
-          </circle>
-        )}
+      {/* Live Interactive Transaction Telemetry */}
+      <div className="sla-telemetry" key={`${selected}-${pingCount}`}>
+        <div className="sla-tel-head">
+          <span className="mono">
+            {selected === "ha"
+              ? "40 KM · İKİ FİBER XƏTT · SİNXRON"
+              : "400 KM · UZAQ MƏRKƏZ · ASİNXRON"}
+          </span>
+          <span className={`sv-badge ${selected === "ha" ? "ok" : ""}`}>
+            {selected === "ha" ? "1.4 ms · RPO ≈ 0" : "DC1 dərhal təsdiqləyir"}
+          </span>
+        </div>
+        <svg viewBox="0 0 420 52" className="sv-signal-race" aria-hidden="true">
+          <rect x="6" y="10" width="70" height="30" rx="6" fill="#132234" stroke="#6c8cb5" />
+          <text x="41" y="29" textAnchor="middle" fill="#eef5ff" fontSize="10.5" fontWeight="600">
+            DC1 · Bakı
+          </text>
 
-        <text x="8" y="54" fill="#9fc2f5" fontSize="9.5" className="mono">
-          400 KM · ASİNXRON DR
-        </text>
-        <text x="412" y="54" fill="#9fc2f5" fontSize="9.5" className="mono" textAnchor="end">
-          Arxa planda köçürmə
-        </text>
-        <path
-          d="M10 64 L410 64"
-          stroke="#314766"
-          strokeWidth="2"
-          strokeDasharray="5 6"
-        />
-        {animatePulses && (
-          <circle r="3.5" fill="#9fc2f5">
-            <animateMotion
-              dur="2.8s"
-              repeatCount="indefinite"
-              path="M10 64 L410 64"
-            />
-          </circle>
-        )}
-      </svg>
+          <rect
+            x="334"
+            y="10"
+            width="80"
+            height="30"
+            rx="6"
+            fill={selected === "ha" ? "#112821" : "#121f33"}
+            stroke={selected === "ha" ? "#6ec79a" : "#6c96cc"}
+          />
+          <text x="374" y="29" textAnchor="middle" fill="#eef5ff" fontSize="10.5" fontWeight="600">
+            {selected === "ha" ? "DC2 · 40 km" : "DC3 · 400 km"}
+          </text>
+
+          <path
+            d="M78 25 L332 25"
+            stroke={selected === "ha" ? "#4ca37b" : "#4b6f9e"}
+            strokeWidth="2"
+            strokeDasharray={selected === "dr" ? "5 5" : undefined}
+          />
+          {animatePulses && (
+            <>
+              <circle
+                r="4.5"
+                fill={selected === "ha" ? "#9ce6be" : "#9fc2f5"}
+              >
+                <animateMotion
+                  dur={selected === "ha" ? "0.95s" : "2.2s"}
+                  repeatCount="indefinite"
+                  path="M78 25 L332 25"
+                />
+              </circle>
+              {selected === "ha" && (
+                <circle r="3.5" fill="#e6fff2">
+                  <animateMotion
+                    dur="0.95s"
+                    begin="0.45s"
+                    repeatCount="indefinite"
+                    path="M332 25 L78 25"
+                  />
+                </circle>
+              )}
+            </>
+          )}
+        </svg>
+        <p className="sla-tel-note">
+          {selected === "ha"
+            ? "Hər əməliyyat DC2-də təsdiqlənir — lokal qəzada avtomatik keçid, itki ≈ 0."
+            : "Ödəniş gözləmədən DC1-də bitir; dəyişikliklər 400 km uzaqdakı DC3-ə axır."}
+        </p>
+      </div>
     </div>
   );
 }
@@ -811,54 +1016,68 @@ const SIM_MODES = [
   {
     id: "normal",
     label: "Normal",
-    dc: ["primary", "reader", "ready"],
-    roles: ["Əsas · R/W", "HA · Hesabat", "DR · Passiv"],
-    links: ["l1", "sync", "a13", "ro"],
-    caption: "Yazılar DC1-ə, hesabatlar DC2-yə yönlənir.",
+    dc: ["primary", "reader", "ready"] as const,
+    roles: ["Əsas DB · R/W", "HA + Hesabat", "DR · Passiv"],
+    links: ["hub1", "sync12", "async13", "hub2ro"],
+    badge: "Hesabatlar → DC2",
+    badgeKind: "info" as const,
+    caption: "Mərkəzi AG Listener yazıları DC1-ə, hesabatları DC2-yə yönləndirir.",
   },
   {
     id: "ha",
-    label: "DC1 qəzası",
-    dc: ["offline", "primary", "ready"],
-    roles: ["DC1 dayandı", "Yeni Əsas · R/W", "DR · Hazır"],
-    links: ["l2", "a23"],
-    caption: "Witness kvorumu təsdiqləyir · DC2 avtomatik əsas olur.",
+    label: "1-ci xəta",
+    dc: ["offline", "primary", "ready"] as const,
+    roles: ["DC1 çökdü", "Yeni Əsas DB", "DR · Hazır"],
+    links: ["hub2", "async23"],
+    badge: "✓ Witness Kvorumu",
+    badgeKind: "ok" as const,
+    caption: "1-ci xəta (DC1): Witness təsdiqləyir, trafik avtomatik DC2 bazasına keçir.",
   },
   {
     id: "dr",
-    label: "Regional DR",
-    dc: ["offline", "offline", "primary"],
-    roles: ["DC1 dayandı", "DC2 dayandı", "DR Aktiv · R/W"],
-    links: ["l3"],
-    caption: "CTO və baş DBA 400 km uzaqdakı DC3-ü aktivləşdirir.",
+    label: "2-ci xəta",
+    dc: ["offline", "offline", "primary"] as const,
+    roles: ["DC1 çökdü", "DC2 çökdü", "Regional Aktiv DB"],
+    links: ["hub3"],
+    badge: "CTO + Baş DBA",
+    badgeKind: "warn" as const,
+    caption: "2-ci xəta (Regional): Rəhbərlik qərarı ilə 400 km uzaqdakı DC3 işə düşür.",
   },
 ] as const;
 
 function FailoverSimVisual({ paused }: { paused: boolean }) {
   const [modeIdx, setModeIdx] = useState(0);
+  const [autoCycle, setAutoCycle] = useState(false);
   const mode = SIM_MODES[modeIdx];
   const animatePulses = !paused && !prefersReducedMotion();
 
-  const paths: Record<string, { d: string; async?: boolean; report?: boolean }> = {
-    l1: { d: "M210 56 L82 146" },
-    l2: { d: "M210 56 L210 146" },
-    l3: { d: "M210 56 L338 146" },
-    sync: { d: "M112 178 L178 178" },
-    a13: { d: "M82 212 Q210 258 338 212", async: true },
-    a23: { d: "M242 178 L308 178", async: true },
-    ro: { d: "M210 56 L210 146", report: true },
+  useEffect(() => {
+    if (!autoCycle || paused || prefersReducedMotion()) return;
+    const id = window.setInterval(() => {
+      setModeIdx((i) => (i + 1) % SIM_MODES.length);
+    }, 2800);
+    return () => window.clearInterval(id);
+  }, [autoCycle, paused]);
+
+  const selectMode = (i: number) => {
+    setAutoCycle(false);
+    setModeIdx(i);
   };
 
-  const nodes = [
-    { x: 82, name: "DC1", sub: "Bakı" },
-    { x: 210, name: "DC2", sub: "40 km" },
-    { x: 338, name: "DC3", sub: "400 km" },
-  ];
+  // Hub center at (220, 126), DBs at DC1(78, 72), DC2(362, 72), DC3(220, 224)
+  const paths: Record<string, { d: string; kind: "main" | "sync" | "async" | "ro" }> = {
+    hub1: { d: "M186 112 Q132 88 108 78", kind: "main" },
+    hub2: { d: "M254 112 Q308 88 332 78", kind: "main" },
+    hub2ro: { d: "M254 112 Q308 88 332 78", kind: "ro" },
+    hub3: { d: "M220 164 L220 198", kind: "main" },
+    sync12: { d: "M108 62 Q220 26 332 62", kind: "sync" },
+    async13: { d: "M82 114 Q118 196 188 222", kind: "async" },
+    async23: { d: "M358 114 Q322 196 252 222", kind: "async" },
+  };
 
   return (
     <div className={`sv-card sv-sim ${paused ? "sv-paused" : ""}`}>
       <div className="sv-head">
-        <span className="mono">CANLI SİMULYASİYA</span>
         <div className="sv-sim-tabs" role="tablist" aria-label="Keçid rejimi">
           {SIM_MODES.map((m, i) => (
             <button
@@ -867,100 +1086,71 @@ function FailoverSimVisual({ paused }: { paused: boolean }) {
               role="tab"
               aria-selected={modeIdx === i}
               className={modeIdx === i ? "active" : ""}
-              onClick={() => setModeIdx(i)}
+              onClick={() => selectMode(i)}
             >
               {m.label}
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={`sv-retry-btn ${autoCycle ? "active" : ""}`}
+          onClick={() => setAutoCycle((c) => !c)}
+        >
+          {autoCycle ? "Dayandır" : "⚡ Ardıcıl göstər"}
+        </button>
       </div>
 
       <svg
-        viewBox="0 0 420 268"
+        viewBox="0 0 440 286"
         className="sv-sim-svg"
         role="img"
-        aria-label={`AG Listener ssenarisi: ${mode.label}. ${mode.caption}`}
+        aria-label={`Dairəvi DB simulyasiyası: ${mode.label}. ${mode.caption}`}
       >
-        <rect
-          x="130"
-          y="16"
-          width="160"
-          height="40"
-          rx="6"
-          className="sv-sim-listener"
+        <defs>
+          <radialGradient id="hub-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#9ec2f5" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#9ec2f5" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Outer orbital ring connecting all 3 DBs */}
+        <circle
+          cx="220"
+          cy="132"
+          r="112"
+          fill="none"
+          stroke="#465873"
+          strokeOpacity="0.28"
+          strokeDasharray="3 7"
+          className="db-orbit-ring"
         />
-        <text x="210" y="34" className="sv-sim-l-title">
-          AG Listener
-        </text>
-        <text x="210" y="48" className="sv-sim-l-sub">
-          Vahid bağlantı nöqtəsi
-        </text>
+        <circle cx="220" cy="126" r="56" fill="url(#hub-glow)" />
 
-        {modeIdx === 1 && (
-          <g className="sim-witness-pop">
-            <rect
-              x="298"
-              y="22"
-              width="110"
-              height="28"
-              rx="14"
-              fill="#11231d"
-              stroke="#68b58f"
-              strokeWidth="1.2"
-            />
-            <text
-              x="353"
-              y="39"
-              textAnchor="middle"
-              fill="#b8f2d2"
-              fontSize="9.5"
-              fontWeight="600"
-            >
-              ✓ Witness Kvorumu
-            </text>
-          </g>
-        )}
-
-        {modeIdx === 0 && (
-          <g className="sim-witness-pop">
-            <rect
-              x="298"
-              y="22"
-              width="110"
-              height="28"
-              rx="14"
-              fill="#111d2a"
-              stroke="#5f86b5"
-              strokeWidth="1.1"
-            />
-            <text
-              x="353"
-              y="39"
-              textAnchor="middle"
-              fill="#c5ddf8"
-              fontSize="9.5"
-              fontWeight="500"
-            >
-              Hesabatlar → DC2
-            </text>
-          </g>
-        )}
-
+        {/* Connection paths + live animated orbs */}
         {Object.entries(paths).map(([key, p]) => {
           const active = (mode.links as readonly string[]).includes(key);
           return (
             <g key={key}>
               <path
                 d={p.d}
-                className={`sv-sim-path ${p.async ? "async" : ""} ${p.report ? "report" : ""} ${active ? "on" : ""}`}
+                className={`db-link ${p.kind} ${active ? "on" : ""}`}
               />
               {active && animatePulses && (
                 <circle
-                  r={p.report ? "3" : "3.5"}
-                  className={p.report ? "sv-sim-pulse-ro" : "sv-sim-pulse"}
+                  r={p.kind === "main" ? "4" : "3"}
+                  className={`db-orb ${p.kind}`}
                 >
                   <animateMotion
-                    dur={p.async ? "2.6s" : p.report ? "2s" : "1.5s"}
+                    dur={
+                      p.kind === "sync"
+                        ? "1.2s"
+                        : p.kind === "main"
+                          ? "1.1s"
+                          : p.kind === "ro"
+                            ? "1.9s"
+                            : "2.6s"
+                    }
                     repeatCount="indefinite"
                     path={p.d}
                   />
@@ -970,20 +1160,101 @@ function FailoverSimVisual({ paused }: { paused: boolean }) {
           );
         })}
 
-        {nodes.map((n, i) => (
-          <g key={n.name} className={`sv-sim-node ${mode.dc[i]}`}>
-            <rect x={n.x - 44} y="146" width="88" height="66" rx="7" />
-            <text x={n.x} y="168" className="sv-sim-n-title">
-              {n.name}
-            </text>
-            <text x={n.x} y="184" className="sv-sim-n-sub">
-              {n.sub}
-            </text>
-            <text x={n.x} y="201" className="sv-sim-n-role">
-              {mode.roles[i]}
-            </text>
-          </g>
-        ))}
+        {/* Central Circle Hub: Əsas Giriş / AG Listener */}
+        <g className="db-hub">
+          <circle
+            cx="220"
+            cy="126"
+            r="38"
+            fill="#101826"
+            stroke="#8cb0e0"
+            strokeWidth="1.6"
+          />
+          <circle
+            cx="220"
+            cy="126"
+            r="46"
+            fill="none"
+            stroke="#8cb0e0"
+            strokeOpacity="0.32"
+            strokeDasharray="4 6"
+            className="db-hub-ring"
+          />
+          <text x="220" y="122" textAnchor="middle" fill="#f3f8ff" fontSize="10.5" fontWeight="600">
+            AG Listener
+          </text>
+          <text x="220" y="136" textAnchor="middle" fill="#92a8c7" fontSize="8.5" className="mono">
+            ƏSAS GİRİŞ
+          </text>
+        </g>
+
+        {/* Dynamic Status Badge */}
+        <g key={`badge-${mode.id}`} className="sim-witness-pop">
+          <rect
+            x="160"
+            y="8"
+            width="120"
+            height="24"
+            rx="12"
+            fill={
+              mode.badgeKind === "ok"
+                ? "#10241d"
+                : mode.badgeKind === "warn"
+                  ? "#281b12"
+                  : "#121e2e"
+            }
+            stroke={
+              mode.badgeKind === "ok"
+                ? "#68b58f"
+                : mode.badgeKind === "warn"
+                  ? "#d49b5a"
+                  : "#6084b2"
+            }
+            strokeWidth="1.1"
+          />
+          <text
+            x="220"
+            y="23"
+            textAnchor="middle"
+            fill={
+              mode.badgeKind === "ok"
+                ? "#b8f2d2"
+                : mode.badgeKind === "warn"
+                  ? "#fad5a7"
+                  : "#c5ddf8"
+            }
+            fontSize="9.5"
+            fontWeight="600"
+          >
+            {mode.badge}
+          </text>
+        </g>
+
+        {/* 3 Database Cylinder Nodes */}
+        <DbCylinder
+          x={78}
+          y={74}
+          name="DC1"
+          sub="Bakı"
+          role={mode.roles[0]}
+          status={mode.dc[0]}
+        />
+        <DbCylinder
+          x={362}
+          y={74}
+          name="DC2"
+          sub="40 km"
+          role={mode.roles[1]}
+          status={mode.dc[1]}
+        />
+        <DbCylinder
+          x={220}
+          y={224}
+          name="DC3"
+          sub="400 km"
+          role={mode.roles[2]}
+          status={mode.dc[2]}
+        />
       </svg>
 
       <p className="sv-sim-caption">{mode.caption}</p>
@@ -991,175 +1262,358 @@ function FailoverSimVisual({ paused }: { paused: boolean }) {
   );
 }
 
+const LAB_STAGES = [
+  {
+    time: "19:29:01",
+    lag: "00:00",
+    job: "1. Backup (.trn)",
+    title: "Əsas bazaya yazıldı",
+    secRows: 2,
+    readerCut: false,
+    trnX: 118,
+  },
+  {
+    time: "19:30:27",
+    lag: "+01:26",
+    job: "2. Copy (yoldadır)",
+    title: "Ehtiyatda hələ yoxdur",
+    secRows: 2,
+    readerCut: false,
+    trnX: 215,
+  },
+  {
+    time: "19:31:22",
+    lag: "+02:21",
+    job: "3. Restore (Standby)",
+    title: "Ehtiyatda göründü",
+    secRows: 4,
+    readerCut: true,
+    trnX: 312,
+  },
+] as const;
+
 function LabTimelineVisual({ paused }: { paused: boolean }) {
   const skip = paused || prefersReducedMotion();
   const [step, setStep] = useState(skip ? 2 : 0);
+  const [running, setRunning] = useState(!skip);
 
   useEffect(() => {
-    if (skip) {
-      setStep(2);
-      return;
-    }
+    if (!running || skip) return;
     const id = window.setInterval(() => {
-      setStep((s) => (s + 1) % 3);
-    }, 2400);
+      setStep((s) => (s + 1) % LAB_STAGES.length);
+    }, 2300);
     return () => window.clearInterval(id);
-  }, [skip]);
+  }, [running, skip]);
 
-  const steps = [
-    {
-      time: "19:29:01",
-      title: "Əsas bazaya yazıldı",
-      meta: "Primary: 4 sətir · Secondary: 2 sətir",
-      state: "ok",
-    },
-    {
-      time: "19:30:27",
-      title: "Ehtiyatda hələ yoxdur",
-      meta: "Gecikmə davam edir · +1 dəq 26 san",
-      state: "warn",
-    },
-    {
-      time: "19:31:22",
-      title: "Ehtiyatda göründü",
-      meta: "Secondary: 4 sətir · +2 dəq 21 san",
-      state: "done",
-    },
-  ];
-
-  const secRows = step === 2 ? 4 : 2;
+  const cur = LAB_STAGES[step];
 
   return (
     <div className={`sv-card sv-lab ${paused ? "sv-paused" : ""}`}>
       <div className="sv-head">
-        <span className="mono">SQL SERVER 2025 · CANLI İZLƏMƏ</span>
+        <span className="mono">SQL SERVER 2025 · İNTERAKTİV SINAQ</span>
         <button
           type="button"
           className="sv-retry-btn"
-          onClick={() => setStep(0)}
+          onClick={() => {
+            setStep(0);
+            setRunning(true);
+          }}
         >
-          Təkrar oynat ↻
+          ▶ Sınağı işlət
         </button>
       </div>
 
-      <div className="sv-lab-top">
-        <div className="sv-lab-metric">
-          2<span>dəq</span> 21<span>san</span>
-        </div>
-        <div className="sv-row-sync">
-          <div>
-            <span className="mono">Primary</span>
-            <div className="sv-row-blocks" aria-label="Primary 4 sətir">
-              {[0, 1, 2, 3].map((i) => (
-                <i key={i} className="on" />
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="mono">Secondary</span>
-            <div className="sv-row-blocks" aria-label={`Secondary ${secRows} sətir`}>
-              {[0, 1, 2, 3].map((i) => (
-                <i key={i} className={i < secRows ? "on" : "lag"} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Live DB-to-DB Log Shipping File Transfer SVG */}
+      <svg
+        viewBox="0 0 430 132"
+        className="lab-sim-svg"
+        role="img"
+        aria-label={`Log Shipping sınağı: ${cur.time}, gecikmə ${cur.lag}, ${cur.job}.`}
+      >
+        {/* Primary DB */}
+        <g transform="translate(56, 62)">
+          <path
+            d="M-26 -14 L-26 14 C-26 20, 26 20, 26 14 L26 -14 Z"
+            fill="#122621"
+            stroke="#8be0b2"
+            strokeWidth="1.4"
+          />
+          <ellipse cx="0" cy="-14" rx="26" ry="7.5" fill="#1d3830" stroke="#8be0b2" strokeWidth="1.4" />
+          <text y="34" textAnchor="middle" fill="#edf4ff" fontSize="10" fontWeight="600">
+            Primary
+          </text>
+          <text y="46" textAnchor="middle" fill="#8fa2bc" fontSize="8.5" className="mono">
+            4/4 sətir
+          </text>
+        </g>
 
-      <div className="sv-lab-steps">
-        {steps.map((s, i) => (
-          <button
-            type="button"
-            key={s.time}
-            onClick={() => setStep(i)}
-            className={`sv-lab-step ${s.state} ${i === step ? "current" : ""}`}
-            style={{ ["--i" as string]: i }}
+        {/* Secondary DB */}
+        <g transform="translate(374, 62)">
+          <path
+            d="M-26 -14 L-26 14 C-26 20, 26 20, 26 14 L26 -14 Z"
+            fill={cur.readerCut ? "#281318" : "#121f33"}
+            stroke={cur.readerCut ? "#e06074" : "#7ca4d6"}
+            strokeWidth="1.4"
+          />
+          <ellipse
+            cx="0"
+            cy="-14"
+            rx="26"
+            ry="7.5"
+            fill={cur.readerCut ? "#381820" : "#1a2b44"}
+            stroke={cur.readerCut ? "#e06074" : "#7ca4d6"}
+            strokeWidth="1.4"
+          />
+          <text y="34" textAnchor="middle" fill="#edf4ff" fontSize="10" fontWeight="600">
+            Secondary
+          </text>
+          <text
+            y="46"
+            textAnchor="middle"
+            fill={cur.secRows === 4 ? "#9ce6be" : "#f0b36c"}
+            fontSize="8.5"
+            className="mono"
           >
-            <span className="sv-lab-dot" aria-hidden="true" />
-            <div className="sv-lab-body">
-              <span className="mono">{s.time}</span>
-              <strong>{s.title}</strong>
-              <small>{s.meta}</small>
-            </div>
+            {cur.secRows}/4 sətir
+          </text>
+        </g>
+
+        {/* Track + 3 Checkpoints */}
+        <line
+          x1="86"
+          y1="62"
+          x2="344"
+          y2="62"
+          stroke="#394961"
+          strokeWidth="2"
+          strokeDasharray="4 4"
+        />
+        {[
+          { x: 118, lbl: "Backup" },
+          { x: 215, lbl: "Copy" },
+          { x: 312, lbl: "Restore" },
+        ].map((cp, idx) => (
+          <g key={cp.lbl}>
+            <circle
+              cx={cp.x}
+              cy="62"
+              r="5"
+              fill={idx <= step ? "#9ec2f5" : "#222c3d"}
+              stroke="#5c7291"
+            />
+            <text x={cp.x} y="84" textAnchor="middle" fill="#889ab5" fontSize="8.5" className="mono">
+              {cp.lbl}
+            </text>
+          </g>
+        ))}
+
+        {/* Animated travelling .trn log file packet */}
+        <g
+          className="lab-trn-packet"
+          style={{ transform: `translateX(${cur.trnX}px)` }}
+        >
+          <rect
+            x="-26"
+            y="24"
+            width="52"
+            height="22"
+            rx="5"
+            fill="#19283e"
+            stroke="#9ec2f5"
+            strokeWidth="1.2"
+          />
+          <text x="0" y="38" textAnchor="middle" fill="#e8f2ff" fontSize="9" className="mono">
+            log.trn
+          </text>
+        </g>
+
+        {/* Live Lag Badge at top center */}
+        <rect
+          x="168"
+          y="100"
+          width="94"
+          height="22"
+          rx="11"
+          fill={step === 2 ? "#2b1318" : "#131b27"}
+          stroke={step === 2 ? "#d95c6f" : "#445773"}
+        />
+        <text
+          x="215"
+          y="114"
+          textAnchor="middle"
+          fill={step === 2 ? "#ffc2cb" : "#cfe0f7"}
+          fontSize="9.5"
+          className="mono"
+          fontWeight="600"
+        >
+          Gecikmə: {cur.lag}
+        </text>
+      </svg>
+
+      {/* Interactive Stage Buttons */}
+      <div className="lab-stage-pills" role="tablist" aria-label="Sınaq mərhələləri">
+        {LAB_STAGES.map((s, i) => (
+          <button
+            key={s.time}
+            type="button"
+            role="tab"
+            aria-selected={i === step}
+            className={`lab-stage-pill ${i === step ? "active" : ""}`}
+            onClick={() => {
+              setRunning(false);
+              setStep(i);
+            }}
+          >
+            <span className="mono">{s.time}</span>
+            <strong>{s.title}</strong>
           </button>
         ))}
       </div>
 
-      <div className={`sv-lab-alert ${step === 2 ? "flash" : ""}`}>
-        Standby rejimində hər restore anında hesabat oxuyanları sistemdən atılır.
+      {/* Live Standby Reader Status */}
+      <div className={`sv-lab-alert ${cur.readerCut ? "flash" : ""}`}>
+        <strong>
+          {cur.readerCut
+            ? "× Hesabat istifadəçiləri sistemdən atıldı (Restore anı)"
+            : "Standby hesabat oxuyur · Restore başlayanda kəsiləcək"}
+        </strong>
       </div>
     </div>
   );
 }
 
+const COMPARE_OPTIONS = [
+  {
+    name: "Log Shipping",
+    ha: false,
+    dr: true,
+    ro: false,
+    auto: false,
+    score: 1,
+    rtoLabel: "15–40 dəq (əl ilə)",
+    rtoPct: 24,
+    verdict: "HA itkisi var · əl ilə keçid · hesabat kəsilir",
+    best: false,
+  },
+  {
+    name: "FCI + LS",
+    ha: true,
+    dr: true,
+    ro: false,
+    auto: false,
+    score: 2,
+    rtoLabel: "5–15 dəq (SAN riski)",
+    rtoPct: 12,
+    verdict: "Ortaq SAN diski tək nöqtə riski yaradır",
+    best: false,
+  },
+  {
+    name: "Hibrid AG+LS",
+    ha: true,
+    dr: true,
+    ro: true,
+    auto: false,
+    score: 3,
+    rtoLabel: "≤ 5 dəq HA · 2 sistem",
+    rtoPct: 8,
+    verdict: "Lisenziya xərci eynidir, amma ikiqat idarəetmə yükü",
+    best: false,
+  },
+  {
+    name: "Enterprise AG",
+    ha: true,
+    dr: true,
+    ro: true,
+    auto: true,
+    score: 4,
+    rtoLabel: "≤ 5 dəq (−97%)",
+    rtoPct: 5,
+    verdict: "Bütün 4 tələbi tək vahid sistemdə qarşılayır",
+    best: true,
+  },
+] as const;
+
 function CompareBarsVisual({ paused }: { paused: boolean }) {
-  const skip = paused || prefersReducedMotion();
-  const dropPct = useCountUp(97, 800, skip);
-  const rows = [
-    { name: "Log Shipping", ha: false, dr: true, ro: false, auto: false },
-    { name: "FCI + LS", ha: true, dr: true, ro: false, auto: false },
-    { name: "Hibrid AG+LS", ha: true, dr: true, ro: true, auto: false },
-    {
-      name: "Enterprise AG",
-      ha: true,
-      dr: true,
-      ro: true,
-      auto: true,
-      best: true,
-    },
-  ];
+  const [selectedIdx, setSelectedIdx] = useState(3); // Default: Enterprise AG
+  const sel = COMPARE_OPTIONS[selectedIdx];
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const dashOffset = c * (1 - sel.score / 4);
+
   return (
     <div className={`sv-card sv-compare ${paused ? "sv-paused" : ""}`}>
       <div className="sv-head">
-        <span className="mono">RTO AZALMASI</span>
-        <span className="sv-badge ok">−{dropPct}% · 3 SAAT → ≤ 5 DƏQ</span>
+        <span className="mono">İNTERAKTİV MÜQAYİSƏ</span>
+        <span className="sv-badge ok">−97% RTO · 3 SAAT → ≤ 5 DƏQ</span>
       </div>
-      <div className="sv-bars">
-        <div className="sv-bar-row">
-          <span>Əvvəlki dayanma</span>
-          <div className="sv-bar-track">
-            <div className="sv-bar-fill danger" style={{ width: "100%" }} />
-            <em className="mono">180 dəq</em>
+
+      <div className="sv-compare-split">
+        {/* Left: Clickable 4-row matrix */}
+        <div className="sv-matrix" role="table" aria-label="Yanaşmaların müqayisəsi">
+          <div className="sv-matrix-row head" role="row">
+            <span role="columnheader">Yanaşma</span>
+            <span role="columnheader">HA</span>
+            <span role="columnheader">DR</span>
+            <span role="columnheader">RO</span>
+            <span role="columnheader">1-Sys</span>
+          </div>
+          {COMPARE_OPTIONS.map((opt, i) => (
+            <button
+              type="button"
+              key={opt.name}
+              role="row"
+              onClick={() => setSelectedIdx(i)}
+              className={`sv-matrix-row clickable ${opt.best ? "best sheen" : ""} ${selectedIdx === i ? "selected" : ""}`}
+            >
+              <strong role="cell">{opt.name}</strong>
+              <span role="cell" className={opt.ha ? "yes" : "no"}>
+                {opt.ha ? "✓" : "×"}
+              </span>
+              <span role="cell" className={opt.dr ? "yes" : "no"}>
+                {opt.dr ? "✓" : "×"}
+              </span>
+              <span role="cell" className={opt.ro ? "yes" : "no"}>
+                {opt.ro ? "✓" : "×"}
+              </span>
+              <span role="cell" className={opt.auto ? "yes" : "no"}>
+                {opt.auto ? "✓" : "×"}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Right: Animated Verdict & Score Inspector */}
+        <div
+          className={`sv-verdict-card ${sel.best ? "win" : "warn"}`}
+          key={sel.name}
+          aria-live="polite"
+        >
+          <svg viewBox="0 0 92 92" className="sv-score-svg" aria-hidden="true">
+            <circle cx="46" cy="46" r={r} className="sv-gauge-track" />
+            <circle
+              cx="46"
+              cy="46"
+              r={r}
+              className={`sv-score-arc ${sel.best ? "win" : "warn"}`}
+              strokeDasharray={c}
+              style={{ ["--dash-offset" as string]: dashOffset }}
+            />
+            <text x="46" y="51" textAnchor="middle" className="sv-score-num">
+              {sel.score}/4
+            </text>
+          </svg>
+          <strong>{sel.name}</strong>
+          <p>{sel.verdict}</p>
+          <div className="sv-verdict-rto">
+            <span className="mono">RTO: {sel.rtoLabel}</span>
+            <div className="sv-bar-track mini">
+              <div
+                className={`sv-bar-fill ${sel.best ? "ok" : "danger"}`}
+                style={{ width: `${sel.rtoPct}%` }}
+              />
+            </div>
           </div>
         </div>
-        <div className="sv-bar-row">
-          <span>Enterprise AG · HA</span>
-          <div className="sv-bar-track">
-            <div className="sv-bar-fill ok" style={{ width: "6%" }} />
-            <em className="mono">≤ 5 dəq</em>
-          </div>
-        </div>
-      </div>
-      <div className="sv-matrix" role="table" aria-label="Yanaşmaların müqayisəsi">
-        <div className="sv-matrix-row head" role="row">
-          <span role="columnheader">Yanaşma</span>
-          <span role="columnheader">HA</span>
-          <span role="columnheader">DR</span>
-          <span role="columnheader">Hesabat</span>
-          <span role="columnheader">Vahid</span>
-        </div>
-        {rows.map((r, i) => (
-          <div
-            key={r.name}
-            role="row"
-            className={`sv-matrix-row ${r.best ? "best sheen" : ""}`}
-            style={{ ["--i" as string]: i }}
-          >
-            <strong role="cell">{r.name}</strong>
-            <span role="cell" className={r.ha ? "yes" : "no"}>
-              {r.ha ? "✓" : "×"}
-            </span>
-            <span role="cell" className={r.dr ? "yes" : "no"}>
-              {r.dr ? "✓" : "×"}
-            </span>
-            <span role="cell" className={r.ro ? "yes" : "no"}>
-              {r.ro ? "✓" : "×"}
-            </span>
-            <span role="cell" className={r.auto ? "yes" : "no"}>
-              {r.auto ? "✓" : "×"}
-            </span>
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -1237,59 +1691,68 @@ function RoiBalanceVisual({ paused }: { paused: boolean }) {
     <div className={`sv-card sv-roi ${paused ? "sv-paused" : ""}`}>
       <div className="sv-head">
         <span className="mono">QƏNAƏT YOXSA RİSK?</span>
-        <span className="sv-badge">BİZNES TƏRƏZİSİ</span>
+        <span className="sv-badge ok">~3,2% SIĞORTA · 31× QORUMA</span>
       </div>
 
       {/* Animated Balance Scale SVG */}
       <svg
-        viewBox="0 0 420 96"
+        viewBox="0 0 420 92"
         className="sv-roi-scale"
         role="img"
-        aria-label="Bir 3 saatlıq dayanmanın ziyanı lisenziya fərqindən ağır gəlir."
+        aria-label="13 milyon manatlıq dayanma riski 411 min manatlıq Enterprise qoruma investisiyasından 31 dəfə ağırdır."
       >
-        <line x1="210" y1="86" x2="210" y2="38" stroke="#4f617a" strokeWidth="2.5" />
-        <rect x="178" y="84" width="64" height="5" rx="2.5" fill="#4f617a" />
+        <line x1="210" y1="84" x2="210" y2="36" stroke="#4f617a" strokeWidth="2.5" />
+        <rect x="178" y="82" width="64" height="5" rx="2.5" fill="#4f617a" />
         <g className="roi-beam">
           <line
             x1="78"
-            y1="40"
+            y1="38"
             x2="342"
-            y2="40"
+            y2="38"
             stroke="#9fb5d6"
             strokeWidth="2.4"
             strokeLinecap="round"
           />
-          <circle cx="210" cy="40" r="5" fill="#dbe8fa" />
-          {/* Left heavier pan: 3-hour outage loss */}
+          <circle cx="210" cy="38" r="5" fill="#dbe8fa" />
           <rect
             x="22"
-            y="48"
-            width="124"
+            y="46"
+            width="128"
             height="30"
             rx="6"
             fill="#2b1318"
             stroke="#c75365"
             strokeWidth="1.2"
           />
-          <text x="84" y="66" textAnchor="middle" fill="#ffc4cd" fontSize="10" fontWeight="600">
-            3 saat dayanma ziyanı
+          <text x="86" y="64" textAnchor="middle" fill="#ffc4cd" fontSize="10.5" fontWeight="600">
+            13,0M ₼ risk
           </text>
-          {/* Right lighter pan: Enterprise investment */}
           <rect
-            x="274"
-            y="48"
-            width="124"
+            x="270"
+            y="46"
+            width="128"
             height="30"
             rx="6"
             fill="#11221c"
             stroke="#61ad87"
             strokeWidth="1.2"
           />
-          <text x="336" y="66" textAnchor="middle" fill="#c7f5dd" fontSize="10" fontWeight="600">
-            Enterprise qoruma
+          <text x="334" y="64" textAnchor="middle" fill="#c7f5dd" fontSize="10" fontWeight="600">
+            ~411 min ₼ ($241K)
           </text>
         </g>
       </svg>
+
+      {/* 3.2% Insurance Ratio Bar */}
+      <div className="sv-roi-ratio">
+        <div className="sv-roi-ratio-head">
+          <span className="mono">13,0M ₼ ZİYAN vs ~411K ₼ LİSENZİYA</span>
+          <strong className="mono">3,2%</strong>
+        </div>
+        <div className="sv-roi-ratio-track" aria-hidden="true">
+          <div className="sv-roi-ratio-shield" />
+        </div>
+      </div>
 
       <div className="sv-roi-grid">
         <div className="sv-roi-col weak" style={{ ["--i" as string]: 0 }}>
@@ -1298,7 +1761,7 @@ function RoiBalanceVisual({ paused }: { paused: boolean }) {
           <ul>
             <li>× Maksimum 2 server (DR yox)</li>
             <li>× Ehtiyat nüsxə oxunmur</li>
-            <li>× Məlumat itkisi riski qalır</li>
+            <li>× 13M ₼ risk açıq qalır</li>
           </ul>
         </div>
         <div className="sv-roi-col strong" style={{ ["--i" as string]: 1 }}>
@@ -1307,7 +1770,7 @@ function RoiBalanceVisual({ paused }: { paused: boolean }) {
           <ul>
             <li>✓ RPO ≈ 0 · RTO ≤ 5 dəq HA</li>
             <li>✓ 3 mərkəz (40 km + 400 km)</li>
-            <li>✓ Ayrı hesabat + vahid idarəetmə</li>
+            <li>✓ Ayrı hesabat + 31× qoruma</li>
           </ul>
         </div>
       </div>
@@ -1315,45 +1778,206 @@ function RoiBalanceVisual({ paused }: { paused: boolean }) {
   );
 }
 
+const ROAD_PHASES = [
+  {
+    w: "Həftə 1–2",
+    title: "Təməl",
+    desc: "Lisenziya, 2 fiber xətt (< 2 ms), WSFC + Witness qurulur.",
+    x: 54,
+  },
+  {
+    w: "Həftə 3–4",
+    title: "Sınaq",
+    desc: "AG replikasiyası və Read-Only Routing test edilir.",
+    x: 164,
+  },
+  {
+    w: "Həftə 5–6",
+    title: "1,5 TB Köçürmə",
+    desc: "Həftəsonu sıxılmış seeding — bank dayanmadan köçür.",
+    x: 274,
+  },
+  {
+    w: "Həftə 7–8",
+    title: "Canlı Keçid",
+    desc: "Failover təlimi, rəsmi qəbul və rüblük bərpa planı.",
+    x: 384,
+  },
+] as const;
+
 function RoadmapStepperVisual({ paused }: { paused: boolean }) {
+  const skip = paused || prefersReducedMotion();
   const [active, setActive] = useState(0);
-  const phases = [
-    { w: "Həftə 1–2", title: "Təməl", desc: "Lisenziya, 2 fiber xətt, WSFC + Witness" },
-    { w: "Həftə 3–4", title: "Sınaq", desc: "AG replikasiyası və Read-Only Routing" },
-    { w: "Həftə 5–6", title: "Köçürmə", desc: "Həftəsonu 1,5 TB sıxılmış seeding" },
-    { w: "Həftə 7–8", title: "Canlı keçid", desc: "Keçid sınaqları və rüblük təlim planı" },
-  ];
+  const [autoDrive, setAutoDrive] = useState(!skip);
 
   useEffect(() => {
-    if (paused || prefersReducedMotion()) return;
+    if (!autoDrive || skip) return;
     const id = window.setInterval(() => {
-      setActive((a) => (a + 1) % phases.length);
-    }, 2600);
+      setActive((a) => (a + 1) % ROAD_PHASES.length);
+    }, 2400);
     return () => window.clearInterval(id);
-  }, [paused, phases.length]);
+  }, [autoDrive, skip]);
+
+  const cur = ROAD_PHASES[active];
+  const progressScale = (cur.x - 54) / (384 - 54);
 
   return (
     <div className={`sv-card sv-roadmap ${paused ? "sv-paused" : ""}`}>
       <div className="sv-head">
-        <span className="mono">8 HƏFTƏLİK İCRA PLANI</span>
-        <span className="sv-badge">SIFIR SÜRPRİZ</span>
+        <span className="mono">8 HƏFTƏLİK İCRA YOLU</span>
+        <button
+          type="button"
+          className="sv-retry-btn"
+          onClick={() => setAutoDrive((d) => !d)}
+        >
+          {autoDrive ? "Dayandır" : "▶ Avto-sür"}
+        </button>
       </div>
-      <div className="sv-steps-list">
-        {phases.map((p, i) => (
+
+      {/* Animated Driving Car Highway SVG */}
+      <svg
+        viewBox="0 0 440 132"
+        className="sv-road-svg"
+        role="img"
+        aria-label={`8 həftəlik yol xəritəsi: maşın hazırda ${cur.w} — ${cur.title} mərhələsindədir.`}
+      >
+        <defs>
+          <linearGradient id="headlight" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#9ce6be" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#9ce6be" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {/* Road base */}
+        <rect x="26" y="74" width="388" height="14" rx="7" fill="#141c29" stroke="#2c3a4f" />
+        {/* Dashed lane markings */}
+        <line
+          x1="40"
+          y1="81"
+          x2="400"
+          y2="81"
+          stroke="#465975"
+          strokeWidth="1.5"
+          strokeDasharray="8 8"
+        />
+        {/* Completed glowing road progress */}
+        <line
+          x1="54"
+          y1="81"
+          x2="384"
+          y2="81"
+          stroke="#8ee0b5"
+          strokeWidth="3"
+          strokeLinecap="round"
+          className="road-progress-line"
+          style={{ transform: `scaleX(${Math.max(0.02, progressScale)})` }}
+        />
+
+        {/* 4 Station Markers */}
+        {ROAD_PHASES.map((p, i) => {
+          const done = i <= active;
+          return (
+            <g
+              key={p.w}
+              className="road-station-node"
+              onClick={() => {
+                setAutoDrive(false);
+                setActive(i);
+              }}
+            >
+              <circle
+                cx={p.x}
+                cy="81"
+                r={i === active ? "8" : "5.5"}
+                fill={done ? "#9ce6be" : "#1b2434"}
+                stroke={done ? "#e6fff2" : "#566a87"}
+                strokeWidth="1.6"
+              />
+              <text
+                x={p.x}
+                y="107"
+                textAnchor="middle"
+                fill={i === active ? "#f4f8ff" : "#8698b3"}
+                fontSize="9"
+                className="mono"
+              >
+                {p.w}
+              </text>
+              <text
+                x={p.x}
+                y="121"
+                textAnchor="middle"
+                fill={i === active ? "#9ce6be" : "#6c7d96"}
+                fontSize="8.5"
+              >
+                {p.title}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Finish Flag at Week 7-8 */}
+        <g transform="translate(396, 44)">
+          <line x1="0" y1="0" x2="0" y2="28" stroke="#9ce6be" strokeWidth="1.6" />
+          <path d="M0 0 L16 5 L0 11 Z" fill="#9ce6be" />
+        </g>
+
+        {/* Smoothly Driving 1.5 TB Data Van / Car */}
+        <g
+          className="road-car-group"
+          style={{ transform: `translateX(${cur.x}px)` }}
+        >
+          {/* Headlight glow */}
+          <polygon points="24,52 54,44 54,66 24,62" fill="url(#headlight)" />
+          {/* Car body */}
+          <path
+            d="M-26 64 L-26 42 C-26 38, -23 36, -19 36 L6 36 C10 36, 13 38, 16 44 L24 47 C27 48, 28 51, 28 55 L28 64 Z"
+            fill="#1a2a3f"
+            stroke="#9ec2f5"
+            strokeWidth="1.4"
+          />
+          {/* Window */}
+          <path d="M4 40 L12 40 L16 48 L4 48 Z" fill="#8cc0f5" opacity="0.7" />
+          {/* 1.5 TB Cargo Label */}
+          <text x="-11" y="54" textAnchor="middle" fill="#e6f2ff" fontSize="8" className="mono" fontWeight="600">
+            1,5TB
+          </text>
+          {/* Spinning wheels */}
+          <g transform="translate(-14, 65)">
+            <circle r="6" fill="#0d121a" stroke="#c8dcf8" strokeWidth="1.6" />
+            <line x1="-3" y1="0" x2="3" y2="0" stroke="#9ce6be" strokeWidth="1.2" className="car-wheel" />
+          </g>
+          <g transform="translate(15, 65)">
+            <circle r="6" fill="#0d121a" stroke="#c8dcf8" strokeWidth="1.6" />
+            <line x1="-3" y1="0" x2="3" y2="0" stroke="#9ce6be" strokeWidth="1.2" className="car-wheel" />
+          </g>
+        </g>
+      </svg>
+
+      {/* Active Milestone Detail Card */}
+      <div className="road-active-card" key={cur.w}>
+        <span className="mono">{cur.w}</span>
+        <strong>{cur.title}</strong>
+        <p>{cur.desc}</p>
+      </div>
+
+      {/* Clickable Quick Stops + Risk Shields */}
+      <div className="road-stop-btns">
+        {ROAD_PHASES.map((p, i) => (
           <button
             key={p.w}
             type="button"
-            className={`sv-step-item ${i === active ? "active" : ""}`}
-            onClick={() => setActive(i)}
+            className={i === active ? "active" : ""}
+            onClick={() => {
+              setAutoDrive(false);
+              setActive(i);
+            }}
           >
-            <span className="mono">{p.w}</span>
-            <div>
-              <strong>{p.title}</strong>
-              <small>{p.desc}</small>
-            </div>
+            {p.w}
           </button>
         ))}
       </div>
+
       <div className="sv-shields">
         <span>2 fiber &lt; 2 ms</span>
         <span>Witness kvorumu</span>
